@@ -11,15 +11,18 @@ extends CharacterBody3D
 
 var controls_enabled: bool = true
 var maneuvering: bool = false
+var operating: bool = false
 var mouse_motion: Vector2 = Vector2.ZERO
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventMouseMotion and controls_enabled:
+	if event is InputEventMouseMotion and controls_enabled and not operating:
 		mouse_motion += event.screen_relative
 
 
 func _physics_process(delta: float) -> void:
+	if operating:
+		return
 	if controls_enabled:
 		var roll: float = 0.0 if maneuvering else Input.get_axis("roll_right", "roll_left")
 		var rotation_input := Vector3(-mouse_motion.y, -mouse_motion.x, 0.0) * mouse_sensitivity

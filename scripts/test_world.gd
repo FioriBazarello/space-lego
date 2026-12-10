@@ -1,5 +1,7 @@
 extends Node3D
 
+@export var ship_enabled: bool = false
+
 @export var interaction_range: float = 9.0
 @export var point_force: float = 24.0
 @export var maneuver_force: float = 14.0
@@ -15,6 +17,9 @@ extends Node3D
 @onready var dock_label: Label = $HUD/Margens/Coluna/Rodape/Diagnostico
 @onready var reticle: Label = $HUD/Mira
 
+var bodies: Array[SpaceModule] = []
+var ship: ShipControls
+var hit: Dictionary
 var target: SpaceModule
 var locked: SpaceModule
 var hit_point: Vector3
@@ -25,6 +30,14 @@ var feedback_remaining: float = 0.0
 
 
 func _ready() -> void:
+	bodies = [first, second]
+	if ship_enabled:
+		bodies.append($ModuloC as SpaceModule)
+		ship = ShipControls.new()
+		ship.astronaut = astronaut
+		add_child(ship)
+		var controls: Label = $HUD/Margens/Coluna/Controles/Atalhos
+		controls.text += "\nConstrução  B alternar · 1 motor / 2 painel · T girar · clique instalar · Delete remover\nControle  G interagir/sair · manter 1–6 aciona grupos · Esc cancela/sai"
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	# Referências fixas sem colisão ao fundo da bancada.
 	var material := StandardMaterial3D.new()
@@ -51,43 +64,50 @@ func add_grid_line(center: Vector3, size: Vector3, material: StandardMaterial3D)
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("reset"):
+		get_tree().reload_current_scene.call_deferred()
+		return
+	if ship != null and ship.handle_input(event):
+		return
 	if event.is_action_pressed("cursor"):
 		astronaut.controls_enabled = not astronaut.controls_enabled
 		astronaut.mouse_motion = Vector2.ZERO
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if astronaut.controls_enabled else Input.MOUSE_MODE_VISIBLE
-	if event.is_action_pressed("reset"):
-		get_tree().reload_current_scene.call_deferred()
 	if event.is_action_pressed("dock") and astronaut.controls_enabled:
 		dock_requested = true
 
 
 func _physics_process(delta: float) -> void:
 	var captured: bool = astronaut.controls_enabled
-	var maneuver: bool = captured and Input.is_action_pressed("maneuver")
 	update_target()
+	if ship != null and captured:
+		ship.tick(target, hit)
+	var flight: bool = captured and (ship == null or (not ship.building and not astronaut.operating))
+	var maneuver: bool = flight and Input.is_action_pressed("maneuver")
 	if maneuver and not astronaut.maneuvering:
 		locked = target
 	if not maneuver:
 		locked = null
 	astronaut.maneuvering = maneuver
 
-	if captured and not maneuver and target != null:
+	if flight and not maneuver and target != null:
 		var signed_force: float = float(Input.is_action_pressed("push")) - float(Input.is_action_pressed("pull"))
 		if signed_force != 0.0:
 			var ray: Vector3 = (hit_point - astronaut.camera.global_position).normalized()
 			target.apply_force(ray * signed_force * point_force, hit_point - target.global_position)
 	if maneuver and is_instance_valid(locked):
-		if astronaut.global_position.distance_to(locked.world_center()) <= interaction_range + SpaceModule.HALF_SIZE:
+		if astronaut.global_position.distance_to(locked.world_center()) <= interaction_range + locked.half_size:
 			maneuver_module(delta)
 		else:
 			locked = null
 
-	if not connected:
-		docking.measure(first, second)
-		if dock_requested:
-			feedback = docking.connect_modules(first, second)
+	if bodies.size() >= 2:
+		var pair: Array[SpaceModule] = closest_pair()
+		if dock_requested and not pair.is_empty():
+			feedback = docking.connect_modules(pair[0], pair[1])
 			feedback_remaining = 2.5
 			if feedback.is_empty():
+				bodies.erase(pair[1])
 				connected = true
 				locked = null
 				target = null
@@ -100,7 +120,7 @@ func update_target() -> void:
 	var start: Vector3 = astronaut.camera.global_position
 	var end: Vector3 = start - astronaut.camera.global_basis.z * interaction_range
 	var query := PhysicsRayQueryParameters3D.create(start, end, 1)
-	var hit: Dictionary = get_world_3d().direct_space_state.intersect_ray(query)
+	hit = get_world_3d().direct_space_state.intersect_ray(query)
 	target = hit.get("collider") as SpaceModule
 	if target != null:
 		hit_point = hit["position"]
@@ -133,8 +153,12 @@ func update_hud(captured: bool, maneuver: bool) -> void:
 	elif target != null and (Input.is_action_pressed("push") or Input.is_action_pressed("pull")):
 		interaction = ("Empurrando · " if Input.is_action_pressed("push") else "Puxando · ") + interaction
 	state_label.text = "%s   |   %.2f m/s" % [interaction, astronaut.velocity.length()]
-	if connected:
-		dock_label.text = "ACOPLADO  ·  %.0f kg  ·  R para reiniciar" % first.mass
+	if ship != null and captured:
+		state_label.text = ship.status
+		if is_instance_valid(selected) and not astronaut.operating:
+			state_label.text += "   |   " + ShipControls.telemetry(selected)
+	if bodies.size() == 1:
+		dock_label.text = "ACOPLADO  ·  %.0f kg  ·  R para reiniciar" % bodies[0].mass
 		dock_label.modulate = Color("#70fff0")
 		return
 	var status: String = docking.rejection()
@@ -148,3 +172,17 @@ func update_hud(captured: bool, maneuver: bool) -> void:
 		docking.speed, docking.max_relative_speed, docking.spin, docking.max_relative_spin
 	]
 	dock_label.modulate = Color("#70fff0") if ready else Color("#ffca91")
+
+
+func closest_pair() -> Array[SpaceModule]:
+	var pair: Array[SpaceModule] = []
+	var nearest: float = INF
+	for i: int in range(bodies.size()):
+		for j: int in range(i + 1, bodies.size()):
+			docking.measure(bodies[i], bodies[j])
+			if docking.distance < nearest:
+				nearest = docking.distance
+				pair = [bodies[i], bodies[j]]
+	if not pair.is_empty():
+		docking.measure(pair[0], pair[1])
+	return pair

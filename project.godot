@@ -3,7 +3,7 @@ config_version=5
 [application]
 
 config/name="Space Lego — Bancada orbital"
-run/main_scene="res://scenes/test_world.tscn"
+run/main_scene="res://scenes/ship_test_world.tscn"
 config/features=PackedStringArray("4.7", "Forward Plus")
 
 [display]
@@ -99,4 +99,54 @@ yaw_left={
 yaw_right={
 "deadzone": 0.5,
 "events": [Object(InputEventKey,"physical_keycode":4194321)]
+}
+
+build_toggle={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"physical_keycode":66)]
+}
+
+build_rotate={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"physical_keycode":84)]
+}
+
+build_remove={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"physical_keycode":4194312)]
+}
+
+ship_interact={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"physical_keycode":71)]
+}
+
+engine_1={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"physical_keycode":49)]
+}
+
+engine_2={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"physical_keycode":50)]
+}
+
+engine_3={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"physical_keycode":51)]
+}
+
+engine_4={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"physical_keycode":52)]
+}
+
+engine_5={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"physical_keycode":53)]
+}
+
+engine_6={
+"deadzone": 0.5,
+"events": [Object(InputEventKey,"physical_keycode":54)]
 }

@@ -1,0 +1,22 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/test_world.tscn" id="1"]
+[ext_resource type="PackedScene" path="res://scenes/module.tscn" id="2"]
+
+[node name="ShipTestWorld" instance=ExtResource("1")]
+ship_enabled = true
+
+[node name="ModuloA" parent="." index="4"]
+half_size = 1.5
+construction_enabled = true
+
+[node name="ModuloB" parent="." index="5"]
+half_size = 1.5
+construction_enabled = true
+
+[node name="ModuloC" parent="." index="6" instance=ExtResource("2")]
+position = Vector3(6.7, -2.3, -1.0)
+half_size = 1.5
+construction_enabled = true
+designation = "Módulo C"
+accent = Color(0.74, 0.65, 1, 1)

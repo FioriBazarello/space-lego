@@ -20,7 +20,7 @@ func measure(first: SpaceModule, second: SpaceModule) -> void:
 	distance = INF
 	for candidate_a: DockingPort in first.ports:
 		for candidate_b: DockingPort in second.ports:
-			if candidate_a.connector != candidate_b.connector:
+			if candidate_a.occupied or candidate_b.occupied or candidate_a.connector != candidate_b.connector:
 				continue
 			var gap: float = candidate_a.global_position.distance_to(candidate_b.global_position)
 			if gap < distance:
@@ -66,39 +66,40 @@ func connect_modules(first: SpaceModule, second: SpaceModule) -> String:
 	var combined_mass: float = first.mass + second.mass
 	var old_center: Vector3 = (first.world_center() * first.mass +
 		second.world_center() * second.mass) / combined_mass
-	var new_second_center: Vector3 = aligned * second.center_of_mass
-	var new_center: Vector3 = (first.world_center() * first.mass +
-		new_second_center * second.mass) / combined_mass
 	var linear_momentum: Vector3 = first.mass * first.linear_velocity + second.mass * second.linear_velocity
 	var angular_momentum: Vector3 = (
-		first.inertia.x * first.angular_velocity + second.inertia.x * second.angular_velocity
+		first.angular_momentum() + second.angular_momentum()
 		+ (first.world_center() - old_center).cross(first.mass * first.linear_velocity)
 		+ (second.world_center() - old_center).cross(second.mass * second.linear_velocity)
 	)
-	# Após o encaixe, os eixos principais coincidem e os centros ficam sobre X.
-	var separation: float = first.world_center().distance_to(new_second_center)
-	var transverse: float = (first.mass * second.mass / combined_mass) * separation * separation
-	var combined_inertia: Vector3 = first.inertia + second.inertia + Vector3(0, transverse, transverse)
-	var angular_velocity: Vector3 = first.global_basis * (
-		(first.global_basis.transposed() * angular_momentum) / combined_inertia
-	)
+	var into_first: Transform3D = first.global_transform.affine_inverse() * aligned
+	port_a.occupied = true
+	port_b.occupied = true
 
 	# As formas precisam ser filhas diretas do corpo composto.
 	second.collision_layer = 0
 	second.collision_mask = 0
+	# Retira as formas antigas antes de atualizar as propriedades do composto.
 	for node: Node in second.get_children():
 		var part := node as Node3D
-		var local: Transform3D = first.global_transform.affine_inverse() * aligned * part.transform
+		var local: Transform3D = into_first * part.transform
 		part.reparent(first, false)
 		part.transform = local
 	first.walls.append_array(second.walls)
-	first.ports.clear()
+	first.ports.append_array(second.ports)
+	for surface: ModuleSurface in second.surfaces:
+		surface.frame = into_first * surface.frame
+	first.surfaces.append_array(second.surfaces)
+	first.equipment.append_array(second.equipment)
+	first.hull_mass.append_array(second.hull_mass)
+	first.hull_inertia.append_array(second.hull_inertia)
+	for hull: Transform3D in second.hull_frames:
+		first.hull_frames.append(into_first * hull)
 	second.queue_free()
-	first.mass = combined_mass
-	first.center_of_mass = first.to_local(new_center)
-	first.inertia = combined_inertia
+	first.refresh_mass()
 	first.linear_velocity = linear_momentum / combined_mass
-	first.angular_velocity = angular_velocity
+	first.angular_velocity = first.global_basis * (
+		(first.global_basis.transposed() * angular_momentum) / first.inertia)
 	first.designation = "Estrutura acoplada"
 	return ""
 
@@ -106,20 +107,22 @@ func connect_modules(first: SpaceModule, second: SpaceModule) -> String:
 func correction_is_clear(first: SpaceModule, second: SpaceModule, aligned: Transform3D) -> bool:
 	var space: PhysicsDirectSpaceState3D = first.get_world_3d().direct_space_state
 	var query := PhysicsShapeQueryParameters3D.new()
-	query.exclude = [first.get_rid(), second.get_rid()]
+	query.exclude = [second.get_rid()]
 	query.collision_mask = 3
 	var normal: Vector3 = port_a.global_basis.z
 	var face: Vector3 = port_a.global_position - normal * SpaceModule.PORT_GAP * 0.5
+	var shapes: Array[CollisionShape3D] = second.walls.duplicate()
+	shapes.append_array(second.equipment)
 	var previous: Transform3D = second.global_transform
 	# Amostra a rotação e varre a translação entre amostras. O pequeno
 	# ajuste é recusado se o envelope de B cruzar o plano da face de A.
 	for step: int in range(9):
 		var sample: Transform3D = second.global_transform.interpolate_with(aligned, float(step) / 8.0)
 		var projected: Vector3 = (sample.basis.transposed() * normal).abs()
-		var radius: float = SpaceModule.HALF_SIZE * (projected.x + projected.y + projected.z)
+		var radius: float = second.half_size * (projected.x + projected.y + projected.z)
 		if (sample.origin - face).dot(normal) < radius - 0.002:
 			return false
-		for wall: CollisionShape3D in second.walls:
+		for wall: CollisionShape3D in shapes:
 			query.shape = wall.shape
 			query.transform = sample * wall.transform
 			if not space.intersect_shape(query, 1).is_empty():

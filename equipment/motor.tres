@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="EquipmentDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/equipment_definition.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "Motor de manobra"
+footprint = Vector2i(3, 3)
+depth = 0.5
+mass = 50.0
+thrust = 1000.0
+exterior = true
+color = Color(0.24, 0.61, 0.92, 1)
