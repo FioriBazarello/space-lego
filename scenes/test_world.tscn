@@ -1,0 +1,148 @@
+[gd_scene load_steps=9 format=3]
+
+[ext_resource type="Script" path="res://scripts/test_world.gd" id="1"]
+[ext_resource type="PackedScene" path="res://scenes/astronaut.tscn" id="2"]
+[ext_resource type="PackedScene" path="res://scenes/module.tscn" id="3"]
+[ext_resource type="Script" path="res://scripts/docking_controller.gd" id="4"]
+
+[sub_resource type="Environment" id="Environment"]
+background_mode = 1
+background_color = Color(0.015, 0.023, 0.037, 1)
+ambient_light_source = 3
+ambient_light_color = Color(0.7, 0.8, 1, 1)
+ambient_light_energy = 0.65
+tonemap_mode = 2
+
+[sub_resource type="StyleBoxFlat" id="Panel"]
+content_margin_left = 16.0
+content_margin_top = 10.0
+content_margin_right = 16.0
+content_margin_bottom = 10.0
+bg_color = Color(0.025, 0.05, 0.08, 0.94)
+border_width_left = 2
+border_color = Color(0.3, 0.62, 0.7, 1)
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+
+[sub_resource type="StyleBoxFlat" id="Controls"]
+content_margin_left = 16.0
+content_margin_top = 10.0
+content_margin_right = 16.0
+content_margin_bottom = 10.0
+bg_color = Color(0.025, 0.05, 0.08, 0.94)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_left = 8
+corner_radius_bottom_right = 8
+
+[sub_resource type="Theme" id="HUDTheme"]
+default_font_size = 16
+Label/colors/font_color = Color(0.84, 0.9, 0.96, 1)
+VBoxContainer/constants/separation = 8
+HBoxContainer/constants/separation = 16
+
+[node name="TestWorld" type="Node3D"]
+script = ExtResource("1")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment")
+
+[node name="KeyLight" type="DirectionalLight3D" parent="."]
+rotation_degrees = Vector3(-32, -24, 0)
+light_color = Color(0.82, 0.95, 1, 1)
+light_energy = 1.55
+
+[node name="FillLight" type="DirectionalLight3D" parent="."]
+rotation_degrees = Vector3(24, 155, 0)
+light_color = Color(0.62, 0.76, 1, 1)
+light_energy = 0.75
+
+[node name="Astronaut" parent="." instance=ExtResource("2")]
+position = Vector3(0, 0, 6.8)
+
+[node name="ModuloA" parent="." instance=ExtResource("3")]
+position = Vector3(-2.43, 0, 0)
+designation = "Módulo A"
+
+[node name="ModuloB" parent="." instance=ExtResource("3")]
+position = Vector3(2.43, 0.32, -0.42)
+rotation_degrees = Vector3(0, 12, 0)
+designation = "Módulo B"
+accent = Color(1, 0.64, 0.35, 1)
+
+[node name="Docking" type="Node" parent="."]
+script = ExtResource("4")
+
+[node name="HUD" type="CanvasLayer" parent="."]
+
+[node name="Mira" type="Label" parent="HUD"]
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -15.0
+offset_top = -17.0
+offset_right = 15.0
+offset_bottom = 17.0
+mouse_filter = 2
+theme_override_colors/font_shadow_color = Color(0, 0, 0, 0.9)
+theme_override_constants/shadow_offset_x = 1
+theme_override_constants/shadow_offset_y = 1
+theme_override_font_sizes/font_size = 24
+text = "+"
+horizontal_alignment = 1
+vertical_alignment = 1
+
+[node name="Margens" type="MarginContainer" parent="HUD"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+theme = SubResource("HUDTheme")
+theme_override_constants/margin_left = 24
+theme_override_constants/margin_top = 24
+theme_override_constants/margin_right = 24
+theme_override_constants/margin_bottom = 24
+
+[node name="Coluna" type="VBoxContainer" parent="HUD/Margens"]
+layout_mode = 2
+mouse_filter = 2
+
+[node name="Cabecalho" type="PanelContainer" parent="HUD/Margens/Coluna"]
+layout_mode = 2
+size_flags_horizontal = 0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("Panel")
+
+[node name="Estado" type="Label" parent="HUD/Margens/Coluna/Cabecalho"]
+layout_mode = 2
+text = "Sem alvo   |   0.00 m/s"
+
+[node name="Espaco" type="Control" parent="HUD/Margens/Coluna"]
+layout_mode = 2
+size_flags_vertical = 3
+mouse_filter = 2
+
+[node name="Rodape" type="PanelContainer" parent="HUD/Margens/Coluna"]
+layout_mode = 2
+size_flags_horizontal = 0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("Panel")
+
+[node name="Diagnostico" type="Label" parent="HUD/Margens/Coluna/Rodape"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "Aproxime as portas laterais"
+
+[node name="Controles" type="PanelContainer" parent="HUD/Margens/Coluna"]
+layout_mode = 2
+size_flags_horizontal = 0
+mouse_filter = 2
+theme_override_styles/panel = SubResource("Controls")
+
+[node name="Atalhos" type="Label" parent="HUD/Margens/Coluna/Controles"]
+layout_mode = 2
+text = "Voo     WASD / Espaço / Ctrl mover   ·   Mouse e Q/E girar   ·   X frear
+Alvo   Botões do mouse empurrar / puxar   ·   Shift segurar alvo, WASD / Espaço / Ctrl mover, setas e Q/E girar, X frear
+Cena  F acoplar   ·   R reiniciar   ·   Esc cursor"
